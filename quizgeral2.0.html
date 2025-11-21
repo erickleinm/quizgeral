@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Quiz de Conhecimentos Gerais - Login Fixo</title>
+<style>
+  :root{
+    --bg1:#07121a; --bg2:#042033; --card:#071826; --accent:#00b3ff; --ok:#26d07b; --err:#ff6b6b;
+    --glass: rgba(255,255,255,0.06);
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;font-family:Inter,Arial,Helvetica,sans-serif;background:linear-gradient(135deg,var(--bg1),var(--bg2));color:#e6f0f8;
+    min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;
+  }
+  .card{
+    width:100%;max-width:560px;background:linear-gradient(180deg,var(--card),#06131a);
+    border-radius:14px;padding:18px;box-shadow:0 12px 40px #0008;backdrop-filter: blur(6px);
+    animation:cardIn .45s ease;
+  }
+  @keyframes cardIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  h1,h2,h3{margin:6px 0;text-align:center}
+  p.small{color:#9fb2c9;font-size:13px;text-align:center}
+  input,button{width:100%;padding:12px;border-radius:10px;border:0;font-size:15px}
+  input{background: rgba(255,255,255,0.06);color:inherit;margin-top:8px}
+  button{background:var(--accent);color:#001726;font-weight:800;cursor:pointer;margin-top:10px; transition: transform .12s, opacity .12s;}
+  button:hover:not(:disabled){opacity:.95;transform:translateY(-2px)}
+  button:disabled{opacity:.6; cursor: default;}
+  .hidden{display:none}
+  #timer{font-weight:800;color:#ffd44b;font-size:18px;text-shadow:0 0 6px #000}
+  .options{display:grid;grid-template-columns:1fr;gap:10px;margin-top:12px}
+  .option{
+    background:var(--glass);padding:12px;border-radius:10px;cursor:pointer;border:1px solid transparent;
+    display:flex;align-items:center;gap:12px;transition:transform .12s ease,background .12s;
+  }
+  .option:hover:not(.disabled){transform:translateY(-4px);background:rgba(255,255,255,0.08)}
+  .option.disabled{pointer-events:none;opacity:.85}
+  .option .label{flex:1;font-weight:700}
+  #resultMsg{margin-top:12px;font-weight:800;font-size:18px}
+  .ranking-list{list-style:none;padding:0;margin:12px 0}
+  .ranking-list li{background:rgba(255,255,255,0.03);padding:10px;border-radius:8px;margin-bottom:8px;
+    display:flex;justify-content:space-between;align-items:center;
+  }
+  .info-list{list-style: none; padding: 0; margin: 15px 0;}
+  .info-list li{background: var(--glass); padding: 10px; border-radius: 8px; margin-bottom: 8px; text-align: left; font-weight: 600;}
+  .config-buttons {
+    display: flex; justify-content: space-around; gap: 10px; margin-bottom: 15px;
+  }
+  .config-buttons button {
+    width: auto; padding: 8px 15px; margin-top: 0; background: rgba(255,255,255,0.1);
+  }
+  .config-buttons button.selected {
+    background: var(--accent); color: var(--bg2);
+  }
+  .meta-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+</style>
+</head>
+<body>
+  <div class="card">
+
+    <div id="introBox">
+      <h1>🌍 Quiz de Conhecimentos Gerais</h1>
+      <p class="small">Seja bem-vindo(a)! Teste sua cultura em diversas áreas.</p>
+      
+      <h3>🔧 Configurações do Jogo</h3>
+      <label style="display: block; margin: 15px 0 8px; font-weight: bold;">
+        Quantidade de Perguntas (Máx. 15): <span id="q-count-display">10</span>
+      </label>
+      <div class="config-buttons" id="question-config-buttons">
+        <button onclick="setTotalQuestions(3)">3</button>
+        <button onclick="setTotalQuestions(5)">5</button>
+        <button onclick="setTotalQuestions(10)" class="selected">10</button>
+        <button onclick="setTotalQuestions(15)">15</button>
+      </div>
+
+      <label style="display: block; margin: 15px 0 8px; font-weight: bold;">
+        Tempo por Pergunta: <span id="time-limit-display">20s</span>
+      </label>
+      <div class="config-buttons" id="time-config-buttons">
+        <button onclick="setTimeLimit(15)">15s</button>
+        <button onclick="setTimeLimit(20)" class="selected">20s</button>
+        <button onclick="setTimeLimit(30)">30s</button> 
+      </div>
+      
+      <h3>📜 Regras de Gameplay</h3>
+      <ul class="info-list">
+        <li>⏱️ Você terá 20 segundos para responder cada pergunta.</li> 
+        <li>❌ Se o tempo acabar, a resposta será contada como errada.</li>
+        <li>✅ Sua pontuação é o número de acertos.</li>
+        <li>💾 O ranking é salvo no seu navegador.</li>
+        <li>✨ As perguntas e as opções são aleatórias a cada novo jogo.</li>
+      </ul>
+      
+      <button onclick="goToLogin()">Pronto para o Desafio!</button>
+      
+    </div>
+
+    <div id="startBox" class="hidden">
+      <h1>Acesso ao Quiz</h1>
+      <p class="small">Preencha seus dados para entrar e iniciar o jogo</p>
+      <p id="loginMessage" class="small" style="color:var(--accent); font-weight: bold; margin-bottom: 15px;">
+        Para manter seu ranking, o login é obrigatório a cada jogo.
+      </p>
+      
+      <input id="nome" placeholder="Seu nome">
+      <input id="email" placeholder="Seu e-mail" type="email">
+      <input id="senha" placeholder="Sua senha" type="password">
+      <button onclick="start()">Entrar e Começar</button>
+      <p class="small-muted center">Lembre-se: 10 perguntas e 20s/cada!</p>
+    </div>
+
+    <div id="quizBox" class="hidden">
+      <div class="meta-row">
+        <div>
+          <h2 id="greeting" style="margin:0">Boa sorte!</h2>
+          <div class="small-muted" id="qcount">Pergunta 1/10</div>
+        </div>
+        <div id="timer">20</div>
+      </div>
+
+      <div class="question-area">
+        <h3 id="qtext" style="margin:8px 0 20px;">Qual é a pergunta?</h3>
+        <div id="options" class="options"></div>
+
+        <div id="resultMsg"></div>
+      </div>
+    </div>
+
+    <div id="finalBox" class="hidden">
+      <h1>Fim do Quiz</h1>
+      <p id="finalText" class="center" style="font-size:18px; font-weight: bold;"></p>
+
+      <div style="margin-top:20px; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 10px;">
+        <h3 style="margin:8px 0">Ranking (últimos 10)</h3>
+        <ul id="rankingList" class="ranking-list"></ul>
+      </div>
+
+      <button onclick="restart()">Jogar novamente</button>
+    </div>
+
+  </div>
+
+  <audio id="soundCorrect" preload="auto" src="https://actions.google.com/sounds/v1/cartoon/clang_and_wobble.ogg"></audio>
+  <audio id="soundWrong" preload="auto" src="https://actions.google.com/sounds/v1/cartoon/wood_plank_flicks.ogg"></audio>
+
+<script>
+/* === DADOS DO QUIZ - 30 PERGUNTAS NO TOTAL === */
+const ALL_QUESTIONS = [
+  // 15 Perguntas Originais
+  { question: "Qual é a capital do Brasil?", correta: 0, opcoes: ["Brasília", "São Paulo", "Rio de Janeiro", "Salvador"] },
+  { question: "Qual monumento egípcio é o mais conhecido na região de Gizé?", correta: 2, opcoes: ["Templo de Karnak", "Pirâmide de Gizé", "Esfinge de Gizé", "Vale dos Reis"] },
+  { question: "Qual planeta possui anéis notáveis compostos principalmente de gelo?", correta: 3, opcoes: ["Júpiter", "Vênus", "Marte", "Saturno"] },
+  { question: "Quem pintou a Mona Lisa?", correta: 2, opcoes: ["Van Gogh", "Michelangelo", "Leonardo da Vinci", "Pablo Picasso"] },
+  { question: "Qual item foi usado pelos gregos para invadir a cidade de Troia?", correta: 0, opcoes: ["Cavalo de Troia", "Caixa de Pandora", "Hidra de Lerna", "Minotauro"] },
+  { question: "Quem foi o primeiro presidente dos EUA?", correta: 1, opcoes: ["Thomas Jefferson", "George Washington", "Abraham Lincoln", "Benjamin Franklin"] },
+  { question: "Qual é a maior baleia do mundo?", correta: 0, opcoes: ["Baleia Azul", "Jubarte", "Cachalote", "Orca"] },
+  { question: "Qual é o nome do criador do Facebook?", correta: 3, opcoes: ["Bill Gates", "Jeff Bezos", "Elon Musk", "Mark Zuckerberg"] },
+  { question: "Qual animal está no centro do emblema da Porsche?", correta: 2, opcoes: ["Leão", "Touro", "Cavalo", "Águia"] },
+  { question: "A Torre de Pisa está localizada em qual país?", correta: 0, opcoes: ["Itália", "França", "Espanha", "Grécia"] },
+  { question: "Qual é o nome do ator principal que interpreta Jack Sparrow em 'Piratas do Caribe'?", correta: 1, opcoes: ["Tom Hanks", "Johnny Depp", "Leonardo DiCaprio", "Brad Pitt"] },
+  { question: "Qual ácido o estômago usa para a digestão?", correta: 3, opcoes: ["Sulfúrico", "Cítrico", "Acético", "Clorídrico"] },
+  { question: "Qual é a capital do Canadá?", correta: 0, opcoes: ["Ottawa", "Toronto", "Vancouver", "Montreal"] },
+  { question: "Em que ano o Brasil ganhou o primeiro título da Copa do Mundo FIFA?", correta: 2, opcoes: ["1970", "1962", "1958", "1994"] },
+  { question: "Qual estrutura celular é responsável pela produção da maior parte da energia (ATP)?", correta: 1, opcoes: ["Núcleo", "Mitocôndria", "Ribossomo", "Cloroplasto"] },
+  
+  // 15 Novas Perguntas de Conhecimentos Gerais
+  { question: "Quem é o autor da obra 'Dom Quixote'?", correta: 1, opcoes: ["Machado de Assis", "Miguel de Cervantes", "Gabriel García Márquez", "William Shakespeare"] },
+  { question: "Qual é o símbolo químico do ouro?", correta: 3, opcoes: ["Ag", "Fe", "Cu", "Au"] },
+  { question: "Qual é o maior oceano do mundo em área?", correta: 0, opcoes: ["Pacífico", "Atlântico", "Índico", "Ártico"] },
+  { question: "Em que ano o Muro de Berlim foi derrubado?", correta: 2, opcoes: ["1985", "1991", "1989", "1979"] },
+  { question: "Qual órgão humano é responsável pela produção de insulina?", correta: 0, opcoes: ["Pâncreas", "Fígado", "Rim", "Baço"] },
+  { question: "O que significa a sigla 'HTTP'?", correta: 3, opcoes: ["Home Tool Transfer Protocol", "Hyper Transfer Text Page", "Hybrid Text Telemetry Protocol", "HyperText Transfer Protocol"] },
+  { question: "Qual país venceu a primeira Copa do Mundo FIFA em 1930?", correta: 1, opcoes: ["Brasil", "Uruguai", "Itália", "Argentina"] },
+  { question: "Qual é o nome da galáxia mais próxima da Via Láctea?", correta: 2, opcoes: ["Triangulum", "Centaurus A", "Andrômeda", "Magalhães"] },
+  { question: "Quem é conhecido como o 'Rei do Pop'?", correta: 0, opcoes: ["Michael Jackson", "Elvis Presley", "Prince", "Freddie Mercury"] },
+  { question: "Qual é o deus romano da guerra?", correta: 3, opcoes: ["Júpiter", "Netuno", "Apolo", "Marte"] },
+  { question: "Qual é o plural correto da palavra 'cidadão'?", correta: 1, opcoes: ["Cidadões", "Cidadãos", "Cidadãs", "Cidadões"] }, 
+  { question: "Qual bioma brasileiro é conhecido por sua biodiversidade única e está ameaçado de extinção?", correta: 2, opcoes: ["Amazônia", "Cerrado", "Mata Atlântica", "Caatinga"] },
+  { question: "Qual unidade é usada para medir a resistência elétrica?", correta: 0, opcoes: ["Ohm", "Volt", "Ampère", "Watt"] },
+  { question: "Em que ano o Brasil proclamou sua independência de Portugal?", correta: 1, opcoes: ["1889", "1822", "1808", "1789"] },
+  { question: "Quem é o filósofo famoso pela frase 'Só sei que nada sei'?", correta: 3, opcoes: ["Platão", "Aristóteles", "Descartes", "Sócrates"] }
+];
+// Variáveis e referências de DOM
+let questionsToUse = []; 
+let totalQuestions = 10; 
+let totalTimerSec = 20; 
+let currentTimerSec = 0; 
+let idx = 0;
+let pontos = 0;
+let nomeUsuario = "";
+let intervalId = null;
+let ranking = JSON.parse(localStorage.getItem("quiz_ranking_v2") || "[]");
+
+// LOGIN FIXO: Armazena o login válido para forçar a autenticação
+let SAVED_LOGIN = JSON.parse(localStorage.getItem("quiz_auth_v1") || "null");
+
+// DOM refs
+const introBox = document.getElementById("introBox");
+const startBox = document.getElementById("startBox");
+const quizBox = document.getElementById("quizBox");
+const finalBox = document.getElementById("finalBox");
+const optionsDiv = document.getElementById("options");
+const timerEl = document.getElementById("timer");
+const resultMsg = document.getElementById("resultMsg");
+const qcount = document.getElementById("qcount");
+const rankingList = document.getElementById("rankingList");
+const loginMsgEl = document.getElementById("loginMessage");
+
+
+function setTimeLimit(seconds) {
+    totalTimerSec = seconds; 
+    document.getElementById('time-limit-display').textContent = `${seconds}s`;
+
+    document.querySelectorAll('#time-config-buttons button').forEach(btn => {
+        btn.classList.remove('selected');
+    });
+    const buttons = [15, 20, 30];
+    const index = buttons.indexOf(seconds);
+    if(index !== -1) {
+      document.querySelector(`#time-config-buttons button:nth-child(${index + 1})`).classList.add('selected');
+    }
+    
+    document.querySelector('#introBox .info-list li:first-child').innerHTML = `⏱️ Você terá <strong>${totalTimerSec} segundos</strong> para responder cada pergunta.`;
+    document.querySelector('#startBox .small-muted').textContent = `Lembre-se: ${totalQuestions} perguntas e ${totalTimerSec}s/cada!`;
+    document.getElementById("timer").textContent = totalTimerSec;
+}
+
+function shuffleArray(array) {
+    let currentIndex = array.length, randomIndex;
+    while (currentIndex != 0) {
+        randomIndex = Math.floor(Math.random() * currentIndex);
+        currentIndex--;
+        [array[currentIndex], array[randomIndex]] = [
+            array[randomIndex], array[currentIndex]];
+    }
+    return array;
+}
+
+function setTotalQuestions(num) {
+    totalQuestions = num;
+    document.getElementById('q-count-display').textContent = totalQuestions;
+
+    document.querySelectorAll('#question-config-buttons button').forEach(btn => {
+        btn.classList.remove('selected');
+    });
+    const buttons = [3, 5, 10, 15]; 
+    const index = buttons.indexOf(num);
+    if(index !== -1) {
+      document.querySelector(`#question-config-buttons button:nth-child(${index + 1})`).classList.add('selected');
+    }
+    
+    document.querySelector('#startBox .small-muted').textContent = `Lembre-se: ${totalQuestions} perguntas e ${totalTimerSec}s/cada!`;
+}
+
+function isValidEmail(email) {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
+
+function goToLogin(){
+  const maxAvailable = ALL_QUESTIONS.length;
+  // Garante que o número de perguntas não excede 15, conforme solicitado.
+  totalQuestions = Math.min(totalQuestions, 15); 
+  
+  // A seleção muda a cada rodada porque o array completo é embaralhado.
+  shuffleArray(ALL_QUESTIONS); 
+  questionsToUse = ALL_QUESTIONS.slice(0, totalQuestions); 
+
+  introBox.classList.add("hidden");
+  startBox.classList.remove("hidden");
+  
+  // Mensagem na tela de login
+  if (!SAVED_LOGIN) {
+      loginMsgEl.textContent = "Para manter seu ranking, o login é obrigatório a cada jogo.";
+      loginMsgEl.style.color = "var(--accent)";
+  } else {
+      loginMsgEl.textContent = `Login atual: ${SAVED_LOGIN.nome}. Para recomeçar, use este login.`;
+      loginMsgEl.style.color = "var(--ok)";
+  }
+}
+
+function start(){
+  const nome = document.getElementById("nome").value.trim();
+  const email = document.getElementById("email").value.trim();
+  const senha = document.getElementById("senha").value.trim();
+
+  if(!nome || !email || !senha){ 
+    alert("Preencha todos os campos (Nome, E-mail e Senha)!"); 
+    return; 
+  }
+  if(!isValidEmail(email)){
+    alert("Por favor, insira um e-mail válido!");
+    return;
+  }
+  
+  // Lógica de verificação de login fixo
+  if (SAVED_LOGIN) {
+      if (nome !== SAVED_LOGIN.nome || email !== SAVED_LOGIN.email || senha !== SAVED_LOGIN.senha) {
+          alert(`❌ Não foi possível entrar. Para jogar novamente, você deve usar o login fixo: Nome: ${SAVED_LOGIN.nome} / E-mail: ${SAVED_LOGIN.email}.`);
+          return; 
+      }
+  } else {
+      // Primeiro login: Salva as credenciais como o login fixo
+      SAVED_LOGIN = {nome, email, senha};
+      localStorage.setItem("quiz_auth_v1", JSON.stringify(SAVED_LOGIN));
+  }
+
+  nomeUsuario = nome;
+  startBox.classList.add("hidden");
+  quizBox.classList.remove("hidden");
+  document.getElementById("greeting").innerText = `Boa sorte, ${nomeUsuario}!`;
+  
+  idx = 0; pontos = 0;
+  loadQuestion();
+}
+
+function loadQuestion(){
+  resultMsg.innerText = "";
+  optionsDiv.innerHTML = "";
+  currentTimerSec = totalTimerSec; 
+  timerEl.innerText = currentTimerSec;
+
+  qcount.innerText = `Pergunta ${idx+1}/${questionsToUse.length}`;
+
+  const q = questionsToUse[idx]; 
+  document.getElementById('qtext').textContent = q.question;
+  
+  const shuffledOptions = shuffleOptions(q.opcoes, q.correta);
+  
+  shuffledOptions.opcoes.forEach((label, i) => {
+    const div = document.createElement("div");
+    div.className = "option";
+    div.innerHTML = `<div class="label">${label}</div>`;
+    div.addEventListener("click", function handler(){
+      if(div.classList.contains("disabled")) return;
+      disableOptions();
+      checkAnswer(i);
+    });
+    optionsDiv.appendChild(div);
+  });
+
+  clearInterval(intervalId);
+  intervalId = setInterval(()=>{
+    currentTimerSec--; 
+    timerEl.innerText = currentTimerSec;
+    if(currentTimerSec <= 0){
+      clearInterval(intervalId);
+      disableOptions();
+      checkAnswer(-1);
+    }
+  },1000);
+}
+
+function shuffleOptions(originalOptions, originalCorrectIndex) {
+    const optionsWithIndices = originalOptions.map((opt, index) => ({ opt, index }));
+    
+    let currentIndex = optionsWithIndices.length;
+    let randomIndex;
+
+    while (currentIndex != 0) {
+        randomIndex = Math.floor(Math.random() * currentIndex);
+        currentIndex--;
+        [optionsWithIndices[currentIndex], optionsWithIndices[randomIndex]] = [
+            optionsWithIndices[randomIndex], optionsWithIndices[currentIndex]];
+    }
+
+    const newOptions = optionsWithIndices.map(item => item.opt);
+    const originalIndicesMap = optionsWithIndices.map(item => item.index);
+    const newCorrectIndex = originalIndicesMap.indexOf(originalCorrectIndex);
+    
+    return { 
+      opcoes: newOptions, 
+      correta: newCorrectIndex,
+      indices: originalIndicesMap
+    };
+}
+
+
+function disableOptions(){
+  Array.from(optionsDiv.children).forEach(c=>{ c.classList.add("disabled"); });
+}
+
+function highlightOption(idxOption, correct){
+  const ops = optionsDiv.children;
+  if(ops[idxOption]){
+    const okColor = getComputedStyle(document.documentElement).getPropertyValue('--ok').trim() || "#26d07b";
+    const errColor = getComputedStyle(document.documentElement).getPropertyValue('--err').trim() || "#ff6b6b";
+    
+    if(correct){
+      ops[idxOption].style.background = "#042f22";
+      ops[idxOption].style.border = "2px solid " + okColor;
+      ops[idxOption].style.transform = "scale(1.02)";
+    } else {
+      ops[idxOption].style.background = "#2e1010";
+      ops[idxOption].style.border = "2px solid " + errColor;
+      ops[idxOption].style.transform = "scale(0.98)";
+    }
+  }
+}
+
+function checkAnswer(chosenOptionIndex) {
+  clearInterval(intervalId);
+  const q = questionsToUse[idx];
+  
+  const correctOptionValue = q.opcoes[q.correta];
+  const chosenOptionElement = optionsDiv.children[chosenOptionIndex];
+  
+  const chosenOptionValue = chosenOptionElement ? chosenOptionElement.querySelector('.label').textContent : null;
+  
+  const hit = chosenOptionValue === correctOptionValue;
+  
+  if (chosenOptionIndex === -1) { 
+      resultMsg.style.color = "#ffb5b5";
+      resultMsg.innerText = "⏱️ Tempo esgotado! A correta era: " + correctOptionValue;
+      playSound(false);
+  } else if (hit) {
+      pontos++;
+      resultMsg.style.color = "#b9ffcf";
+      resultMsg.innerText = "✔ Acertou!";
+      playSound(true);
+      highlightOption(chosenOptionIndex, true);
+  } else {
+      resultMsg.style.color = "#ffb5b5";
+      resultMsg.innerText = "❌ Errou! A correta era: " + correctOptionValue;
+      playSound(false);
+      highlightOption(chosenOptionIndex, false);
+      
+      Array.from(optionsDiv.children).forEach((el, idx) => {
+          if (el.querySelector('.label').textContent === correctOptionValue) {
+              highlightOption(idx, true);
+          }
+      });
+  }
+
+  setTimeout(() => {
+      idx++;
+      if (idx >= questionsToUse.length) finishQuiz(); else loadQuestion();
+  }, 1800);
+}
+
+function finishQuiz(){
+  ranking.unshift({nome:nomeUsuario,pontos:pontos,total:questionsToUse.length,when:Date.now()});
+  if(ranking.length > 10) ranking = ranking.slice(0,10);
+  localStorage.setItem("quiz_ranking_v2", JSON.stringify(ranking));
+
+  quizBox.classList.add("hidden");
+  finalBox.classList.remove("hidden");
+  document.getElementById("finalText").innerHTML = `
+    ${nomeUsuario}, você acertou <span style="color: ${pontos >= questionsToUse.length / 2 ? 'var(--ok)' : 'var(--err)'}">${pontos}</span> de ${questionsToUse.length}.
+  `;
+  renderRanking();
+}
+
+function renderRanking(){
+  rankingList.innerHTML = "";
+  ranking.forEach(r=>{
+    const li = document.createElement("li");
+    const d = new Date(r.when);
+    const dateStr = d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' }) + 
+                    ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+
+    li.innerHTML = `
+      <div><strong>${r.nome}</strong> (${r.pontos}/${r.total})</div> 
+      <div style="font-size:12px;color:#9fb2c9; text-align: right;">${dateStr}</div>
+    `;
+    rankingList.appendChild(li);
+  });
+}
+
+function restart(){
+  finalBox.classList.add("hidden");
+  introBox.classList.add("hidden"); 
+  startBox.classList.remove("hidden"); 
+  document.getElementById("senha").value = ""; 
+  document.getElementById('q-count-display').textContent = totalQuestions;
+  
+  if (SAVED_LOGIN) {
+      document.getElementById("nome").value = SAVED_LOGIN.nome;
+      document.getElementById("email").value = SAVED_LOGIN.email;
+      loginMsgEl.textContent = `Atenção: Você deve usar o mesmo login: ${SAVED_LOGIN.nome} / ${SAVED_LOGIN.email}.`;
+      loginMsgEl.style.color = "var(--err)";
+  } else {
+      loginMsgEl.textContent = "Para manter seu ranking, o login é obrigatório a cada jogo.";
+      loginMsgEl.style.color = "var(--accent)";
+  }
+}
+
+function playSound(ok){
+  try{
+    const s = ok ? document.getElementById("soundCorrect") : document.getElementById("soundWrong");
+    s.currentTime = 0;
+    s.play().catch(()=>{});
+  }catch(e){console.log(e)}
+}
+
+(function init(){
+  setTotalQuestions(10); 
+  setTimeLimit(20); 
+
+  startBox.classList.add("hidden");
+  quizBox.classList.add("hidden");
+  finalBox.classList.add("hidden");
+  introBox.classList.remove("hidden");
+  
+  if(ranking.length) renderRanking();
+})();
+</script>
+</body>
+</html>
